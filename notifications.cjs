@@ -114,6 +114,20 @@ async function main() {
       await reference.set({ date, rdvPris: true, rappels }, { merge: true });
     }
 
+    // Alerte de retard, distincte des rappels habituels.
+    const maintenant = new Date();
+    const jourParis = new Intl.DateTimeFormat('fr-CA', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).format(maintenant);
+    const heureParis = Number(new Intl.DateTimeFormat('fr-FR', {timeZone:'Europe/Paris', hour:'2-digit', hourCycle:'h23'}).format(maintenant));
+    const creneau = heureParis >= 16 ? '16' : heureParis >= 10 ? '10' : null;
+    const cleRetard = jourParis + '-' + creneau;
+    if (jours < 0 && !rdv && creneau && (!memeDate || suivi.dernierRetard !== cleRetard)) {
+      await envoyer(appareils,
+        '⚠️ ATTENTION – Contrôle technique dépassé : ' + nom,
+        'Échéance dépassée depuis ' + (-jours) + ' jour(s) (' + dateFr(date) + '). Aucun rendez-vous enregistré. Veuillez prendre rendez-vous rapidement.',
+        'retard-' + document.id + '-' + cleRetard);
+      await reference.set({date, dernierRetard: cleRetard}, {merge:true});
+    }
+
     const seuils = rdv
       ? [7, 0]
       : [60, 45, 30, 15, 7, 0];
