@@ -73,13 +73,7 @@ async function main() {
   if (appareils.length === 0) return;
 
   if (process.env.TEST_NOTIFICATION === 'true') {
-    await envoyer(
-      appareils,
-      'Mes Controles Techniques',
-      'Les notifications fonctionnent !',
-      'test-notification'
-    );
-    console.log('Test termine');
+    console.log('Mode test : aucun envoi');
     return;
   }
 
