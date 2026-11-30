@@ -337,9 +337,7 @@ function checkAlerts(){
 });
  if(!due.length)return;
  $('alert-status').textContent='Échéances à surveiller : '+due.map(r=>(r.name||'Véhicule')+' ('+format(r.date)+')').join(', ');
- if(notificationsActive&&'Notification' in window&&Notification.permission==='granted'&&document.visibilityState==='visible'){
-  due.forEach(r=>{const k='ct_notified_'+r.id+'_'+dayDiff(r.date)+'_'+r.date;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');try{new Notification('Contrôle technique : '+(r.name||'Véhicule'),{body:'Échéance le '+format(r.date)});}catch{}});
- }
+ // Notifications envoyees uniquement par Firebase.
 }
 const acces = document.createElement('dialog');
 acces.style.cssText = 'width:85%;max-width:380px;border:0;border-radius:16px;padding:24px;box-shadow:0 10px 40px #0004;';
@@ -536,7 +534,7 @@ onAuthStateChanged(auth, user => {
   vgpUnsubscribe=onSnapshot(vgpCol,snapshot=>{vgpRecords=snapshot.docs.map(d=>({...d.data(),id:d.id,isVgp:true})).filter(r=>typeof r.name==='string'&&validDate(r.date));vgpReady=true;$('vgp-save').disabled=false;renderVgp();renderCalendar();renderReminders();},err=>{vgpReady=false;vgpRecords=[];$('vgp-save').disabled=true;renderVgp();$('vgp-list').textContent='Synchronisation VGP impossible : '+err.message;});
   unsubscribe = onSnapshot(col, snapshot => {
     records = snapshot.docs.map(d => ({
-      id: d.id, ...d.data()
+      ...d.data(), id: d.id
     })).filter(x =>
       typeof x.name === 'string' && validDate(x.date)
     );
