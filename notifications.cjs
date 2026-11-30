@@ -28,17 +28,21 @@ function dateFr(date) {
   return date.split('-').reverse().join('/');
 }
 
-async function envoyer(appareils, titre, texte, tag) {
+async function envoyer(appareils, titre, texte, tag, document, date, rdv) {
   let erreurs = 0;
 
   for (const appareil of appareils) {
     try {
+      const actuel = await document.ref.get();
+      if (!actuel.exists || actuel.data().date !== date || (actuel.data().rdvPris === true) !== rdv) return false;
       await messaging.send({
+        webpush: { headers: { TTL: "300" } },
         token: appareil.data().token,
         data: {
           title: titre,
           body: texte,
-          tag: tag
+          tag: tag,
+          type: tag.startsWith("retard-") ? "retard" : "rappel"
         }
       });
     } catch (err) {
@@ -57,6 +61,7 @@ async function envoyer(appareils, titre, texte, tag) {
   if (erreurs > 0) {
     throw new Error('Certains envois ont echoue');
   }
+  return true;
 }
 
 async function main() {
@@ -80,7 +85,10 @@ async function main() {
   const controles = await db.collection('controles_techniques').get();
 
   for (const document of controles.docs) {
-    const vehicule = document.data();
+    try {
+    const frais = await document.ref.get();
+    if (!frais.exists) continue;
+    const vehicule = frais.data();
     const nom = vehicule.name || 'Vehicule';
     const date = vehicule.date;
     const rdv = vehicule.rdvPris === true;
@@ -105,12 +113,12 @@ async function main() {
       rdv &&
       (!memeDate || suivi.rdvPris !== true)
     ) {
-      await envoyer(
+      if (!await envoyer(
         appareils,
         'Rendez-vous pris pour ' + nom,
         'Le rendez-vous pour le contrôle technique a été pris. Échéance : ' + dateFr(date),
-        'rdv-' + document.id
-      );
+        'rdv-' + document.id, document, date, rdv
+      )) continue;
       await reference.set({ date, rdvPris: true, rappels }, { merge: true });
     }
 
@@ -121,10 +129,10 @@ async function main() {
     const creneau = heureParis >= 16 ? '16' : heureParis >= 10 ? '10' : null;
     const cleRetard = jourParis + '-' + creneau;
     if (jours < 0 && !rdv && creneau && (!memeDate || suivi.dernierRetard !== cleRetard)) {
-      await envoyer(appareils,
+      if (!await envoyer(appareils,
         '⚠️ ATTENTION – Contrôle technique dépassé : ' + nom,
         'Échéance dépassée depuis ' + (-jours) + ' jour(s) (' + dateFr(date) + '). Aucun rendez-vous enregistré. Veuillez prendre rendez-vous rapidement.',
-        'retard-' + document.id + '-' + cleRetard);
+        'retard-' + document.id + '-' + cleRetard, document, date, rdv)) continue;
       await reference.set({date, dernierRetard: cleRetard}, {merge:true});
     }
 
@@ -133,14 +141,14 @@ async function main() {
       : [60, 45, 30, 15, 7, 0];
 
     if (seuils.includes(jours) && !rappels.includes(jours)) {
-      await envoyer(
+      if (!await envoyer(
         appareils,
         'Controle technique : ' + nom,
         jours === 0
           ? 'Controle technique a effectuer aujourd’hui !'
           : 'Echeance dans ' + jours + ' jours, le ' + dateFr(date),
-        'rappel-' + document.id + '-' + jours
-      );
+        'rappel-' + document.id + '-' + jours, document, date, rdv
+      )) continue;
 
       rappels.push(jours);
     }
@@ -148,8 +156,10 @@ async function main() {
     await reference.set({
       date: date,
       rdvPris: rdv,
-      rappels: rappels
+      rappels: rappels,
+      dernierRetard: jours < 0 && !rdv && creneau ? cleRetard : (memeDate ? suivi.dernierRetard || null : null)
     });
+    } catch (err) { console.error("Erreur controle", document.id, err.message); process.exitCode = 1; }
   }
 
   console.log('Verification terminee');
