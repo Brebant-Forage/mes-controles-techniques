@@ -318,10 +318,10 @@ function renderReminders(){
   const next=document.createElement('p');next.className='muted';
   const threshold=(r.rdvPris?[7,0]:[60,45,30,15,7,0]).find(n=>n<=days);
   if(threshold!==undefined){const d=new Date();d.setDate(d.getDate()+days-threshold);next.textContent=(days===threshold?'Rappel du jour : ':'Prochain rappel : ')+d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+' (J'+(threshold?'-'+threshold:'')+')';}
-  if(!r.isVgp && days<0 && r.rdvPris!==true){
+  if(days<0){
    item.classList.add('ct-overdue-alert');
-   const warning=document.createElement('strong');warning.textContent='⚠ ATTENTION – CONTRÔLE TECHNIQUE DÉPASSÉ';
-   const detail=document.createElement('p');detail.textContent='Aucun rendez-vous enregistré. Veuillez prendre rendez-vous rapidement.';
+   const warning=document.createElement('strong');warning.textContent=r.isVgp?'⚠ ATTENTION – VGP DÉPASSÉE':'⚠ ATTENTION – CONTRÔLE TECHNIQUE DÉPASSÉ';
+   const detail=document.createElement('p');detail.textContent=r.rdvPris?'Rendez-vous pris. Le contrôle reste à régulariser.':'Aucun rendez-vous enregistré. Veuillez prendre rendez-vous rapidement.';
    item.append(warning,name,timing,date,state,detail);
   }else{item.append(name,timing,date,state);if(next.textContent)item.append(next);}
   list.append(item);
